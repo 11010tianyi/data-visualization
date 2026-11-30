@@ -1,16 +1,26 @@
 # DataViz Studio
 
-一个支持 26 种专业图表类型的数据可视化工具，基于 AntV 图表引擎。
+一个数据可视化工具：原有通用图表仍走 AntV，另外加入生信常见图、页面级的静态图 / 交互图切换，以及可选的 DeepSeek 助手。
 
 ![图表预览](https://mdn.alipayobjects.com/one_clip/afts/img/92hOS6_61tYAAAAARdAAAAgAoEACAQFr/original)
 
 ## 功能特性
 
-- 📊 **26 种图表类型**：折线图、柱状图、饼图、散点图、雷达图、桑基图、漏斗图、地图等
+- 📊 **通用图表**：折线图、柱状图、饼图、散点图、雷达图、桑基图、漏斗图、地图等原有类型仍然可用
+- 🧬 **生信图**：火山图、MA 图、表达热图、PCA、基因集韦恩图、UpSet、GO/KEGG 条形图和气泡图、表达量箱线、表达谱折线。上传后会按列名猜测 log2FC、padj、基因、样本等角色
+- 🔀 **页面级出图模式**：页头在「静态图」和「交互图」之间切换，两套模式共用同一次上传、同一套模板和同一个图型选择。默认是静态图
 - 📁 **多格式支持**：TSV、CSV、Excel (.xlsx/.xls)
 - 🎨 **3 种主题**：默认浅色、学术风格、深色主题
-- 📥 **模板下载**：每种图表都有对应的 TSV 模板
-- 💾 **导出功能**：支持 PNG 和 PDF 格式下载
+- 📥 **模板下载**：通用模板和生信模板分两栏
+- 💾 **导出**：静态图导出 PNG / PDF。交互图也可以把当前画面存成 PNG / PDF
+- 🤖 **可选生信助手**：配置 `DEEPSEEK_API_KEY` 后出现。没有密钥时，页面上不显示助手
+
+## 静态图和交互图
+
+页头只有一个开关，不是每张图单独切换。
+
+- **静态图**：能映射到 AntV / GPT-Vis 的图（含火山图、MA、PCA、富集条形、韦恩、箱线、表达谱）仍请求 `/api/generate`。热图、UpSet 和富集气泡图是 AntV 没有的几何，由浏览器画成 PNG。
+- **交互图**：同一份表格用 [Apache ECharts](https://echarts.apache.org/) 渲染，可以悬停、缩放和切换图例。地图类没有加载地理底图，交互模式改为比较表里的数值。词云脚本加载失败时改为条形图。
 
 ## 本地开发
 
@@ -28,6 +38,14 @@ node server.js
 ```
 
 访问 http://localhost:8080
+
+可以先下载侧栏里的「火山图」或「表达热图」模板，再上传，选中对应图型后点生成。页头切换「交互图」会用同一份数据重画。
+
+```bash
+npm test
+```
+
+`npm test` 只检查列识别、图数据形状、ECharts 配置和「没有密钥就不启用助手」，不会请求 DeepSeek，也不会部署。
 
 ### 3. 停止服务器
 
@@ -84,20 +102,43 @@ git push -u origin main
 
 #### 3. 自动更新
 
-每次推送到 GitHub，Vercel 会自动重新部署。
+每次推送到 GitHub，Vercel 会自动重新部署。不要在仓库里保存密钥。
+
+### DeepSeek 助手（可选）
+
+助手默认调用 `https://api.deepseek.com/v1/chat/completions`，模型为 `deepseek-chat`。密钥只放在服务端环境变量 `DEEPSEEK_API_KEY`：
+
+1. 打开 Vercel 项目的 **Settings → Environment Variables**
+2. 新增 `DEEPSEEK_API_KEY`，值用你自己的 DeepSeek 密钥
+3. 重新部署后，页面会请求 `GET /api/ai-status`。只有返回 `enabled: true` 时才显示「生信助手」
+
+本地如果要试助手，在项目根目录新建 `.env`（这个文件已被忽略，不要提交）：
+
+```bash
+DEEPSEEK_API_KEY=
+```
+
+等号后面填密钥，然后重新运行 `node server.js`。`.env.example` 里只有空变量名，没有任何真实密钥。
+
+没有配置这个变量时，助手卡片不会出现，静态图和交互图不受影响。助手不会把密钥写进浏览器、日志或接口响应。它先让模型选择本页已有的图型和列，再由页面自己调用 AntV 或 ECharts，最后根据实际算出的计数写解读。
 
 ## 项目结构
 
 ```
 data-visualization/
 ├── index.html          # 前端页面
-├── server.js           # 本地开发服务器
+├── js/                 # 列识别、ECharts 配置、本地静态图、页面接线
+├── server.js           # 本地开发服务器（AntV 代理 + 助手接口）
 ├── api/
-│   └── generate.js     # Vercel Serverless Function
+│   ├── generate.js     # Vercel：代理 AntV
+│   ├── ai-status.js    # Vercel：只返回助手是否已配置
+│   └── ai-assist.js    # Vercel：用环境变量里的 DeepSeek 密钥规划出图并写解读
+├── test/               # node 断言，不访问外部模型
 ├── vercel.json         # Vercel 配置
+├── .env.example        # 只列出变量名
 ├── 相关性资源集/
-│   └── DataViz_Studio_全网高相关性项目清单.md  # 全网高相关性项目与文档索引（纯 Markdown，不参与构建与部署路由）
-└── README.md           # 本文档
+│   └── DataViz_Studio_全网高相关性项目清单.md
+└── README.md
 ```
 
 相关性资源集说明：[`相关性资源集/DataViz_Studio_全网高相关性项目清单.md`](相关性资源集/DataViz_Studio_全网高相关性项目清单.md) 根据本工具的定位（AntV/GPT-Vis、多图表类型、表格导入与导出等）整理，便于调研与对照；该目录仅为文档，不影响 Vercel 构建与 `api/` 行为。
@@ -132,10 +173,19 @@ data-visualization/
 }
 ```
 
+### GET /api/ai-status
+
+返回 `{ "enabled": true }` 或 `{ "enabled": false }`。不返回密钥。前端只在 `enabled` 为 true 时显示助手。
+
+### POST /api/ai-assist
+
+`stage` 为 `plan` 或 `analyze`。服务端读取 `DEEPSEEK_API_KEY` 后调用 DeepSeek。未配置时返回 503，并且 `enabled` 为 false。
+
 ## 支持的图表类型
 
 | 类别 | 图表 |
 |------|------|
+| 生信常用 | 火山图、MA 图、表达热图、PCA、基因集韦恩图、UpSet、GO/KEGG 条形图、GO/KEGG 气泡图、表达量箱线、表达谱折线 |
 | 时间序列 | 折线图、面积图、双轴图 |
 | 比较分析 | 条形图、柱状图、直方图、雷达图 |
 | 占比分析 | 饼图、矩形树图、水波图 |
@@ -145,6 +195,8 @@ data-visualization/
 | 层级结构 | 组织架构图、思维导图 |
 | 地理可视化 | 区域地图、标记地图、路径地图 |
 | 其他 | 词云图、数据表格 |
+
+生信模板的列名贴近常见差异分析和富集结果，例如 `gene`、`log2FoldChange`、`padj`、`baseMean`，或基因×样本的表达矩阵。页面会尽量自动对上这些列，生成前仍可以在下拉框里改。
 
 ## 数据格式
 
@@ -168,7 +220,9 @@ time	value	group
 ## 技术栈
 
 - 前端：原生 HTML + CSS + JavaScript
-- 图表引擎：[AntV/GPT-Vis](https://github.com/antvis/GPT-Vis)
+- 静态图：[AntV/GPT-Vis](https://github.com/antvis/GPT-Vis)
+- 交互图：[Apache ECharts](https://echarts.apache.org/)
+- 可选助手：[DeepSeek](https://api.deepseek.com/) `deepseek-chat`，密钥只放在 `DEEPSEEK_API_KEY`
 - 后端：Node.js / Vercel Serverless Function
 - 字体：Google Fonts (Poppins + Lora)
 

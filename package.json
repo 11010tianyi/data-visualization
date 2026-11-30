@@ -1,5 +1,9 @@
 {
   "name": "data-visualization",
   "version": "1.0.0",
-  "private": true
+  "private": true,
+  "scripts": {
+    "start": "node server.js",
+    "test": "node test/bio-data.test.js && node test/general-shape.test.js && node test/echarts-option.test.js && node test/ai-guard.test.js"
+  }
 }

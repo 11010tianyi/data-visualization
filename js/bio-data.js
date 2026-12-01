@@ -249,7 +249,7 @@
       columnMap.p = det.roles.neglogp || det.roles.padj || det.roles.pvalue || columnMap.p;
     }
     const topN = key === 'heatmap' ? 40 : key === 'expr_line' ? 8 : key === 'upset' ? 12 : 15;
-    const options = { fcThreshold: 1, pThreshold: 0.05, topN: topN, zscore: key === 'heatmap' };
+    const options = { fcThreshold: 1, pThreshold: 0.05, topN: topN, zscore: false };
     if (key === 'gene_venn' || key === 'upset') {
       const mem = collectMembership([], det, columnMap, null);
       options.sets = key === 'gene_venn' ? mem.sets.slice(0, 3) : mem.sets.slice();
@@ -324,6 +324,90 @@
       values.push(samples.map(function (s) { return num(r[s]); }));
     });
     return { genes: genes, samples: samples, values: values };
+  }
+
+  function euclidean(a, b) {
+    let sum = 0;
+    let n = 0;
+    const len = Math.max(a.length, b.length);
+    for (let i = 0; i < len; i++) {
+      const av = a[i];
+      const bv = b[i];
+      if (av == null || bv == null) continue;
+      const d = av - bv;
+      sum += d * d;
+      n++;
+    }
+    return n ? Math.sqrt(sum / n) : 0;
+  }
+
+  function exportTree(node) {
+    if (!node.left && !node.right) return { index: node.index, height: 0 };
+    return { height: round(node.height, 4), left: exportTree(node.left), right: exportTree(node.right) };
+  }
+
+  function hclust(vectors) {
+    let nodes = vectors.map(function (vec, index) {
+      return { index: index, height: 0, size: 1, vec: vec, left: null, right: null };
+    });
+    if (!nodes.length) return { order: [], tree: null, method: 'average', distance: 'euclidean' };
+    if (nodes.length === 1) return { order: [0], tree: exportTree(nodes[0]), method: 'average', distance: 'euclidean' };
+    while (nodes.length > 1) {
+      let bi = 0;
+      let bj = 1;
+      let best = Infinity;
+      for (let i = 0; i < nodes.length; i++) {
+        for (let j = i + 1; j < nodes.length; j++) {
+          const d = euclidean(nodes[i].vec, nodes[j].vec);
+          if (d < best) { best = d; bi = i; bj = j; }
+        }
+      }
+      const left = nodes[bi];
+      const right = nodes[bj];
+      const size = left.size + right.size;
+      const len = Math.max(left.vec.length, right.vec.length);
+      const vec = [];
+      for (let k = 0; k < len; k++) {
+        const av = left.vec[k];
+        const bv = right.vec[k];
+        if (av == null && bv == null) vec.push(null);
+        else if (av == null) vec.push(bv);
+        else if (bv == null) vec.push(av);
+        else vec.push((av * left.size + bv * right.size) / size);
+      }
+      const parent = { index: null, height: best, size: size, vec: vec, left: left, right: right };
+      const next = [];
+      for (let i = 0; i < nodes.length; i++) if (i !== bi && i !== bj) next.push(nodes[i]);
+      next.push(parent);
+      nodes = next;
+    }
+    const order = [];
+    (function walk(node) {
+      if (!node.left && !node.right) { order.push(node.index); return; }
+      walk(node.left);
+      walk(node.right);
+    })(nodes[0]);
+    return { order: order, tree: exportTree(nodes[0]), method: 'average', distance: 'euclidean' };
+  }
+
+  function clusterMatrix(genes, samples, matrix) {
+    const filled = matrix.map(function (row) { return row.map(function (v) { return v == null ? 0 : v; }); });
+    const row = hclust(filled);
+    const genes2 = row.order.map(function (i) { return genes[i]; });
+    const matrix2 = row.order.map(function (i) { return matrix[i]; });
+    const colVecs = samples.map(function (_, si) {
+      return matrix2.map(function (row) { return row[si] == null ? 0 : row[si]; });
+    });
+    const col = hclust(colVecs);
+    return {
+      genes: genes2,
+      samples: col.order.map(function (i) { return samples[i]; }),
+      matrix: matrix2.map(function (row) { return col.order.map(function (si) { return row[si]; }); }),
+      rowTree: row.tree,
+      colTree: col.tree,
+      method: 'average',
+      distance: 'euclidean'
+    };
   }
 
   function zscoreMatrix(values) {
@@ -590,7 +674,7 @@
     const fcThreshold = fcT == null ? 1 : fcT;
     const pThreshold = pT == null ? 0.05 : pT;
     const topN = Math.max(3, Math.min(80, opts.topN || (key === 'heatmap' ? 40 : key === 'expr_line' ? 8 : key === 'upset' ? 12 : 15)));
-    const zscore = opts.zscore != null ? !!opts.zscore : key === 'heatmap';
+    const zscore = !!(opts.zscore);
 
     if (key === 'volcano' || key === 'ma') {
       const xCol = map.x;
@@ -636,15 +720,21 @@
       const ns = points.filter(function (p) { return p.group === '不显著'; });
       const room = Math.max(0, 3000 - sig.length);
       const plotted = sig.concat(sampleEven(ns, room));
+      const yCut = round(-Math.log10(Math.max(pThreshold, 1e-300)), 4);
       const spec = {
         points: plotted,
         fcThreshold: fcThreshold,
         pThreshold: pThreshold,
         xName: key === 'volcano' ? 'log2FoldChange' : (nameLooksLog(xCol) ? xCol : 'log10(' + xCol + ')'),
-        yName: key === 'volcano' ? '-log10(p)' : 'log2FoldChange'
+        yName: key === 'volcano' ? '-log10(p)' : 'log2FoldChange',
+        guides: key === 'volcano'
+          ? { x: [fcThreshold, -fcThreshold], y: [yCut] }
+          : { x: [], y: [fcThreshold, -fcThreshold, 0] },
+        labels: topLabels(points, '上调').concat(topLabels(points, '下调'))
       };
       return {
-        engine: 'antv',
+        engine: 'canvas',
+        canvasKind: key,
         summary: {
           chart: key,
           n: points.length,
@@ -675,13 +765,33 @@
         if (mat.samples.length < 2) return { error: '热图至少需要两列样本表达量' };
         const limited = limitGenes(mat.genes, mat.samples, mat.values, topN);
         const matrix = zscore ? zscoreMatrix(limited.values) : limited.values;
+        const clustered = clusterMatrix(limited.genes, limited.samples, matrix);
         const flat = [];
-        matrix.forEach(function (row) { row.forEach(function (v) { if (v != null) flat.push(v); }); });
-        const spec = { genes: limited.genes, samples: limited.samples, matrix: matrix, zscore: zscore, min: flat.length ? Math.min.apply(null, flat) : 0, max: flat.length ? Math.max.apply(null, flat) : 1 };
+        clustered.matrix.forEach(function (row) { row.forEach(function (v) { if (v != null) flat.push(v); }); });
+        const clusterLabel = '行聚类（基因）与列聚类（样本）：平均连接，欧氏距离，用的是' + (zscore ? '按行 Z-score 之后的矩阵' : '原始数值，没有做 Z-score');
+        const spec = {
+          genes: clustered.genes,
+          samples: clustered.samples,
+          matrix: clustered.matrix,
+          zscore: zscore,
+          min: flat.length ? Math.min.apply(null, flat) : 0,
+          max: flat.length ? Math.max.apply(null, flat) : 1,
+          rowTree: clustered.rowTree,
+          colTree: clustered.colTree,
+          clusterLabel: clusterLabel
+        };
         return {
           engine: 'canvas',
           canvasKind: 'heatmap',
-          summary: { chart: 'heatmap', genes: limited.genes.length, genesTotal: limited.total, samples: limited.samples, truncated: limited.truncated, zscore: zscore },
+          summary: {
+            chart: 'heatmap',
+            genes: clustered.genes.length,
+            genesTotal: limited.total,
+            samples: clustered.samples,
+            truncated: limited.truncated,
+            zscore: zscore,
+            cluster: clusterLabel
+          },
           spec: spec
         };
       }
@@ -909,7 +1019,7 @@
     charts: [
       { key: 'volcano', name: '火山图', desc: 'log2FC 与显著性，标出上调、下调和不显著', thumb: svgThumb('volcano') },
       { key: 'ma', name: 'MA 图', desc: '平均表达量对 log2FC，查看均值依赖的差异', thumb: svgThumb('ma') },
-      { key: 'heatmap', name: '表达热图', desc: '基因×样本矩阵，可按行做 Z-score', thumb: svgThumb('heatmap') },
+      { key: 'heatmap', name: '表达热图', desc: '基因×样本矩阵，带行列聚类树；Z-score 可选', thumb: svgThumb('heatmap') },
       { key: 'pca', name: 'PCA 散点', desc: '用 PC 坐标或由表达矩阵计算样本分布', thumb: svgThumb('pca') },
       { key: 'gene_venn', name: '基因集韦恩图', desc: '2–3 个基因集的重叠', thumb: svgThumb('gene_venn') },
       { key: 'upset', name: 'UpSet 交集', desc: '两个以上基因集的交集大小', thumb: svgThumb('upset') },
@@ -947,6 +1057,7 @@
     profile: profile,
     listSets: listSets,
     parseRatio: parseRatio,
-    eigenSymmetric: eigenSymmetric
+    eigenSymmetric: eigenSymmetric,
+    hclust: hclust
   };
 });

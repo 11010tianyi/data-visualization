@@ -21,6 +21,10 @@ const prepared = Bio.prepare('volcano', rows, { fcThreshold: 1, pThreshold: 0.05
 const volcano = EChartsOpts.fromPrepared('volcano', prepared, { title: '火山', theme: 'default' });
 assert.ok(volcano.series.some(function (s) { return s.type === 'scatter'; }));
 assert.ok(volcano.series[0].markLine);
+assert.strictEqual(volcano.series[0].markLine.data.length, 3);
+const maPrepared = Bio.prepare('ma', rows.map(function (r) { return Object.assign({ baseMean: 100 }, r); }), { fcThreshold: 1, pThreshold: 0.05 });
+const ma = EChartsOpts.fromPrepared('ma', maPrepared, { title: 'MA', theme: 'default' });
+assert.strictEqual(ma.series[0].markLine.data.length, 3);
 
 const heat = Bio.prepare('heatmap', [
   { gene: 'G', S1: 1, S2: 2, S3: 3, S4: 4 }

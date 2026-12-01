@@ -1,13 +1,16 @@
 # DataViz Studio（本仓库）— 全网高相关性项目集合
 
-> **说明**：本文档以本仓库「浏览器端多图表类型、TSV/CSV/Excel 导入、AntV/GPT-Vis 引擎、学术/深色主题、PNG/PDF 导出」定位为锚点，汇总主题高度相关的网页工具、开源图表栈与科研/出版向资源，并补充同类高相关条目。  
-> **排序规则**：按 **与本项目主题的相关性得分（10 分制，高→低）** 降序排列；同分按「即开即用的 Web 工具 → 开源组件/示例库 → 桌面或 BI 产品」大致分组。
+> **说明**：本文档按当前产品重新锚定，不再只按早期「26 种通用 AntV 图」来打分。当前产品是：浏览器里上传 CSV/TSV/Excel，选择或让助手选择站点已经实现的图，在整页「静态图 / 交互图」之间切换，并导出 PNG/PDF。静态图里，通用图和一部分生信图走 AntV / GPT-Vis；火山图、MA 图、带聚类树的热图、UpSet 和富集气泡由浏览器绘制。交互图用 ECharts。可选的 DeepSeek 助手只根据列摘要选择本站已有图型，再根据程序算出的计数写解读，模型本身不画图。没有配置 `DEEPSEEK_API_KEY` 时助手不出现。  
+> **排序规则**：按 **与本产品当前定位的相关性得分（10 分制，高→低）** 降序排列；同分大致按「浏览器里上传就能出图 → 专用生信图库 → 需要在 R/Python 里计算的包」分组。
 
-**相关性打分维度（综合）**  
-1. 是否覆盖 **多种标准统计/信息图表**（折线、柱、饼、散点、地图、桑基等与本仓库 26 类能力同簇）；  
-2. 是否 **浏览器内完成导入—配置—导出**（与本仓库交互形态接近）；  
-3. 技术栈或 **语法层是否与 AntV / G2 / Vega 系、D3 生态** 可对照；  
-4. 是否强调 **学术出版、报告或无障碍配色**（与本仓库「学术风格」主题接近）。
+**相关性打分维度（综合）**
+
+1. **生信图覆盖**：火山 / MA、表达热图与聚类、PCA、基因集韦恩或 UpSet、GO/KEGG 条形或气泡是否是一等能力。  
+2. **浏览器内导入—配置—导出**：是否用表格直接出图并带走 PNG/PDF 或可交互画面，而不是先写脚本。  
+3. **静态与交互**：是否同时照顾投稿用静态图和可悬停、缩放的交互图。  
+4. **助手只规划、站点自己出图**：若有 AI，它是不是选择已有图并解释结果，而不是另造一张图或假装做完统计检验。没有 AI 不扣到零分，但和本仓库的可选助手越像，这项越高。
+
+本仓库不做的事会压低「表面相似、实际是另一类产品」的分数：差异表达、通路富集和多重检验如果必须由对方计算，而本站只消费已经算好的表，就不当作同一产品。
 
 ---
 
@@ -15,127 +18,154 @@
 
 | 排序 | 相关性 | 名称 | 类型 | 链接直达 | 一句话定位 |
 |:---:|:---:|:---|:---|:---|:---|
-| 1 | **10/10** | **AntV GPT-Vis** | 开源库 | https://github.com/antvis/GPT-Vis | 本仓库图表引擎上游；G2 系声明式与可视化组件集合 |
-| 2 | **10/10** | **AntV G2 / G2Plot** | 开源库 | https://github.com/antvis/G2 · https://github.com/antvis/G2Plot | 语法化统计图与常用封装；与本仓库能力模型直接同源 |
-| 3 | **9.5/10** | **AntV 图表示例 / 所有图表** | 文档与示例 | https://g2plot.antv.antgroup.com/examples · https://g2.antv.antgroup.com/examples | 官方示例库，做图表类型与数据形态对照的首选 |
-| 4 | **9.5/10** | **Observable Plot** | 网页/开源 | https://observablehq.com/plot/ · https://github.com/observablehq/plot | 基于 D3 的简洁 API；适合「语法 vs 交互面板」对照学习 |
-| 5 | **9.5/10** | **Vega-Lite Editor** | 网页 | https://vega.github.io/editor/ | JSON 规格驱动图表；与本仓库「数据驱动配置」思路高度同构 |
-| 6 | **9/10** | **RAWGraphs** | 网页 | https://www.rawgraphs.io/ | 拖放映射 + 学术风导出；无代码到 SVG/PNG 的经典工作流 |
-| 7 | **9/10** | **Apache ECharts 示例** | 文档与示例 | https://echarts.apache.org/examples/en/index.html | 国产工业界事实标准之一；图表类型与地图能力极全，可作竞品图谱 |
-| 8 | **9/10** | **Datawrapper** | SaaS 网页 | https://www.datawrapper.de/ | 新闻与出版向图表；无障碍与品牌导出成熟 |
-| 9 | **8.5/10** | **Flourish** | SaaS 网页 | https://flourish.studio/ | 数据叙事与动效；与本仓库「单页多类型」部分重叠，偏故事板 |
-| 10 | **8.5/10** | **Plotly Chart Studio** | 网页 | https://chart-studio.plotly.com/ | 在线编辑 + Python/R 生态联动；科学计算用户群重叠 |
-| 11 | **8.5/10** | **D3.js Gallery / Observable** | 网页 | https://d3js.org/ · https://observablehq.com/@d3/gallery | 底层绑定与定制天花板；适合理解 GPT-Vis/G2 之下层能力边界 |
-| 12 | **8/10** | **Google Looker Studio** | SaaS 网页 | https://lookerstudio.google.com/ | 连接器 + 仪表盘；偏 BI，但「浏览器内出图」路径相似 |
-| 13 | **8/10** | **Metabase** | 开源 / 自托管 | https://www.metabase.com/ | 问句式探索 + SQL；图表为报告副产物，技术栈不同但用户场景相邻 |
-| 14 | **8/10** | **Grafana Play** | 网页沙箱 | https://play.grafana.org/ | 时序与监控可视化标杆；与本仓库「时间序列」类图表需求强相关 |
-| 15 | **7.5/10** | **Jupyter + Matplotlib / Seaborn** | 笔记本环境 | https://matplotlib.org/ · https://seaborn.pydata.org/ | 学术静态图标准栈；导出 PDF/矢量与本仓库出版诉求一致，交互形态不同 |
-| 16 | **7.5/10** | **ggplot2（R）** | 语言包 | https://ggplot2.tidyverse.org/ | 语法化图形（Grammar of Graphics）理论同源；适合对照「声明式」设计 |
-| 17 | **7.5/10** | **Vega**（全规格） | 开源 | https://vega.github.io/vega/ | Vega-Lite 的上位层；复杂交互与布局时进入视野 |
-| 18 | **7/10** | **Recharts** | React 开源 | https://recharts.org/en-US/examples | React 声明式封装；若本仓库未来组件化可参考生态位 |
-| 19 | **7/10** | **visx（Airbnb）** | React 开源 | https://airbnb.io/visx/ | 低层 primitive + React；与「无框架 HTML+JS」本仓库取舍不同 |
-| 20 | **7/10** | **Infogram** | SaaS 网页 | https://infogram.com/ | 轻量信息图；类型少但上手快，偏传播而非分析 |
-| 21 | **6.5/10** | **Tableau Public** | SaaS 桌面+网页 | https://public.tableau.com/ | 交互探索与故事板标杆；产品重、与本仓库轻量单页定位有距离 |
-| 22 | **6/10** | **Mermaid Live Editor** | 网页 | https://mermaid.live/ | 流程图/时序图等 **示意性** 图表；与统计图表簇相邻但数据源模型不同 |
-| 23 | **6/10** | **简道云 / 钉钉宜搭等零代码表单图表** | SaaS | （各厂商官网检索） | 企业表单驱动仪表盘；图表深度通常弱于专业可视化栈 |
+| 1 | **10/10** | **DataViz Studio（本仓库线上页）** | 网页 | https://data-visualization-sage.vercel.app | 通用图加生信图，整页静态/交互切换，助手可选 |
+| 2 | **9.5/10** | **SRplot** | 网页 | https://www.bioinformatics.com.cn/srplot | 生信科研图在线绘制，上传表后出火山、富集、热图等 |
+| 3 | **9.5/10** | **ImageGP** | 网页 | https://www.bic.ac.cn/ImageGP/ | 免代码生信作图，覆盖差异、富集和热图一类常见图 |
+| 4 | **9.5/10** | **Hiplot** | 网页 | https://hiplot.com.cn/ · https://hiplot.cn/ | 基础统计图和生信图都有，火山图等可在浏览器里配 |
+| 5 | **9/10** | **ChiPlot** | 网页 | https://www.chiplot.online/ | 中文生信绘图站，图种多，工作流是上传后出图 |
+| 6 | **9/10** | **iDEP** | 网页 | https://bioinformatics.sdstate.edu/idep/ | 表达矩阵进站后做探索、热图、PCA 和富集，计算比本站深 |
+| 7 | **8.5/10** | **Morpheus** | 网页 | https://software.broadinstitute.org/morpheus/ | Broad 的交互热图，聚类、缩放和矩阵探索是标杆 |
+| 8 | **8.5/10** | **VolcaNoseR** | 网页 / R | https://huygens.science.uva.nl/VolcaNoseR2/ · https://github.com/JoachimGoedhart/VolcaNoseR | 专门把差异表画成可调阈值的火山图 |
+| 9 | **8.5/10** | **ComplexHeatmap** | R 包 | https://bioconductor.org/packages/ComplexHeatmap/ · https://github.com/jokergoo/ComplexHeatmap | 行列表聚类、注释和热图语法的事实标准 |
+| 10 | **8.5/10** | **Apache ECharts** | 开源库 | https://echarts.apache.org/ · https://github.com/apache/echarts | 本仓库交互图引擎；悬停、缩放、热图和散点都靠它 |
+| 11 | **8/10** | **AntV GPT-Vis** | 开源库 | https://github.com/antvis/GPT-Vis | 本仓库静态通用图和一部分生信散点/条形/韦恩的出图引擎 |
+| 12 | **8/10** | **EnhancedVolcano** | R 包 | https://github.com/kevinblighe/EnhancedVolcano | 火山图的阈值线、上下调配色和基因标签约定 |
+| 13 | **8/10** | **enrichplot** | R 包 | https://bioconductor.org/packages/enrichplot/ · https://github.com/YuLab-SMU/enrichplot | GO/KEGG 气泡图：点大小表基因数，颜色表显著性 |
+| 14 | **8/10** | **UpSetR** | R 包 | https://github.com/hms-dbmi/UpSetR · https://github.com/cran/UpSetR | 多于三个集合时用交集条和集合大小，而不是硬画韦恩 |
+| 15 | **8/10** | **UpSet（交互）** | 网页 | https://upset.app/ · https://vcg.github.io/upset/ | 浏览器里的 UpSet，可用来对照集合矩阵怎么排 |
+| 16 | **8/10** | **jvenn** | 网页 | https://jvenn.toulouse.inrae.fr/app/index.html | 基因列表的韦恩图，区域上标数量 |
+| 17 | **8/10** | **InteractiVenn** | 网页 | https://www.interactivenn.net/ | 交互韦恩，适合 2–6 个集合的列表重叠 |
+| 18 | **8/10** | **InteractiveComplexHeatmap** | R / Shiny | https://github.com/jokergoo/InteractiveComplexHeatmap | 把 ComplexHeatmap 接到可点选的热图上 |
+| 19 | **7.5/10** | **pheatmap** | R 包 | https://github.com/raivokolde/pheatmap | 行缩放可选、聚类树默认出现，热图习惯大多从这里来 |
+| 20 | **7.5/10** | **Intervene** | 命令行 / Shiny | https://github.com/asntech/intervene | 韦恩、UpSet 等集合图的批处理；另有 Shiny 入口 |
+| 21 | **7.5/10** | **pcaExplorer** | R / Shiny | https://bioconductor.org/packages/pcaExplorer/ · https://github.com/federicomarini/pcaExplorer | 样本 PCA、方差解释和分组上色 |
+| 22 | **7.5/10** | **GEO2R** | 网页 | https://www.ncbi.nlm.nih.gov/geo/geo2r/ | NCBI 上从 GEO 计数做到火山/MA，本站只接它后面的结果表 |
+| 23 | **7.5/10** | **NetworkAnalyst** | 网页 | https://www.networkanalyst.ca/ | 表达、富集和网络的在线分析，比单页出图重 |
+| 24 | **7/10** | **RAWGraphs** | 网页 | https://rawgraphs.io/ | 表格映射到图再导出，形态近，但是通用图不是生信图 |
+| 25 | **7/10** | **Plotly 图形库** | 开源 / 网页 | https://plotly.com/graphing-libraries/ | 科学用户常用的交互图；本站交互层选择了 ECharts |
+| 26 | **7/10** | **clusterProfiler** | R 包 | https://github.com/YuLab-SMU/clusterProfiler | 富集计算本身；本站只画已经算好的通路表，不跑这个检验 |
+| 27 | **6.5/10** | **AntV G2** | 开源库 | https://github.com/antvis/G2 | GPT-Vis 底下的语法，用来理解静态图能画到哪 |
+| 28 | **6.5/10** | **Vega-Lite Editor** | 网页 | https://vega.github.io/editor/ | 声明式「数据 → 图」对照，不带生信模板 |
+| 29 | **6.5/10** | **Morpheus.js** | 开源库 | https://github.com/cmap/morpheus.js | Morpheus 热图的前端实现，聚类交互可对照 |
+| 30 | **6.5/10** | **DESeq2** | R 包 | https://bioconductor.org/packages/DESeq2/ | 产出 log2FC、padj、baseMean 的常用来源，不是绘图站 |
+| 31 | **6/10** | **GSEA** | 网页 / 桌面 | https://www.gsea-msigdb.org/gsea/index.jsp | 基因集富集的经典入口，图是分析结果的一部分 |
+| 32 | **6/10** | **Datawrapper** | 网页 | https://www.datawrapper.de/ | 出版向通用图和导出，几乎不覆盖生信几何 |
+| 33 | **6/10** | **Seurat** | R 包 | https://satijalab.org/seurat/ · https://github.com/satijalab/seurat | 单细胞流程，热图和降维只是其中一步 |
+| 34 | **6/10** | **Scanpy** | Python 包 | https://scanpy.readthedocs.io/ · https://github.com/scverse/scanpy | Python 单细胞栈，和「上传一张表出一张图」不是同一层 |
+| 35 | **5.5/10** | **Cytoscape** | 桌面 / 应用 | https://cytoscape.org/ · https://apps.cytoscape.org/ | 网络图很强，不负责火山图或表达热图这条主路径 |
 
 ---
 
 ## 分项链接与备忘
 
-### 网页 / 即开即玩（含在线编辑器）
+### 浏览器里上传就能出图
 
-| 项目 | 主要入口（建议自行核验时效） |
+| 项目 | 主要入口（2026-12-01 核过能打开） |
 |:---|:---|
+| DataViz Studio | https://data-visualization-sage.vercel.app |
+| SRplot | https://www.bioinformatics.com.cn/srplot |
+| 生信绘图平台首页 | https://www.bioinformatics.com.cn/ |
+| ImageGP | https://www.bic.ac.cn/ImageGP/ |
+| Hiplot | https://hiplot.com.cn/ |
+| Hiplot 另一域名 | https://hiplot.cn/ |
+| Hiplot 火山图入口 | https://hiplot.com.cn/basic/volcano |
+| ChiPlot | https://www.chiplot.online/ |
+| iDEP | https://bioinformatics.sdstate.edu/idep/ |
+| Morpheus | https://software.broadinstitute.org/morpheus/ |
+| VolcaNoseR | https://huygens.science.uva.nl/VolcaNoseR2/ |
+| UpSet 应用 | https://upset.app/ |
+| UpSet 可嵌页面 | https://vcg.github.io/upset/ |
+| jvenn | https://jvenn.toulouse.inrae.fr/app/index.html |
+| InteractiVenn | https://www.interactivenn.net/ |
+| GEO2R | https://www.ncbi.nlm.nih.gov/geo/geo2r/ |
+| GEO2R 说明 | https://www.ncbi.nlm.nih.gov/geo/info/geo2r.html |
+| NetworkAnalyst | https://www.networkanalyst.ca/ |
+| RAWGraphs | https://rawgraphs.io/ |
+| ECharts | https://echarts.apache.org/ |
 | Vega-Lite Editor | https://vega.github.io/editor/ |
-| Observable Plot 文档与示例 | https://observablehq.com/plot/ |
-| RAWGraphs | https://www.rawgraphs.io/ |
 | Datawrapper | https://www.datawrapper.de/ |
-| Flourish | https://flourish.studio/ |
-| Plotly Chart Studio | https://chart-studio.plotly.com/ |
-| Grafana Play | https://play.grafana.org/ |
-| Google Looker Studio | https://lookerstudio.google.com/ |
-| ECharts 示例库 | https://echarts.apache.org/examples/en/index.html |
-| AntV G2 示例 | https://g2.antv.antgroup.com/examples |
-| AntV G2Plot 示例 | https://g2plot.antv.antgroup.com/examples |
-| Mermaid Live | https://mermaid.live/ |
 
-### 开源仓库 / 文档（集成与二次开发）
+旧的 ImageGP 域名 `https://www.ehbio.com/ImageGP/` 这次访问返回 403，GitHub 上同名仓库路径返回 404，因此表中只保留生物信息中心的 https://www.bic.ac.cn/ImageGP/ 。
+
+### 图的约定从这些包来，但它们不是本站这种单页工具
 
 | 项目 | 备忘 |
 |:---|:---|
+| ComplexHeatmap | 说明：https://jokergoo.github.io/ComplexHeatmap-reference/book/ ；源码：https://github.com/jokergoo/ComplexHeatmap |
+| InteractiveComplexHeatmap | https://github.com/jokergoo/InteractiveComplexHeatmap |
+| EnhancedVolcano | https://github.com/kevinblighe/EnhancedVolcano |
+| enrichplot | https://github.com/YuLab-SMU/enrichplot |
+| pheatmap | https://github.com/raivokolde/pheatmap |
+| UpSetR | https://github.com/hms-dbmi/UpSetR |
+| Intervene | 源码：https://github.com/asntech/intervene 。Shiny：https://asntech.shinyapps.io/intervene/ |
+| VolcaNoseR 源码 | https://github.com/JoachimGoedhart/VolcaNoseR |
+| pcaExplorer | https://github.com/federicomarini/pcaExplorer |
+| Morpheus.js | https://github.com/cmap/morpheus.js |
+| clusterProfiler | https://github.com/YuLab-SMU/clusterProfiler |
+| DESeq2 | https://bioconductor.org/packages/DESeq2/ |
 | GPT-Vis | https://github.com/antvis/GPT-Vis |
 | G2 | https://github.com/antvis/G2 |
-| G2Plot | https://github.com/antvis/G2Plot |
-| Observable Plot | https://github.com/observablehq/plot |
-| Vega / Vega-Lite | https://github.com/vega/vega · https://github.com/vega/vega-lite |
-| D3 | https://github.com/d3/d3 |
-| Apache ECharts | https://github.com/apache/echarts |
-| Recharts | https://github.com/recharts/recharts |
-| visx | https://github.com/airbnb/visx |
-| Metabase | https://github.com/metabase/metabase |
+| Plotly | https://plotly.com/graphing-libraries/ |
 
-### 桌面 / 笔记本 / 语言环境（偏科研与批量出图）
-
-| 项目 | 备忘 |
-|:---|:---|
-| Matplotlib | https://matplotlib.org/ |
-| Seaborn | https://seaborn.pydata.org/ |
-| ggplot2 | https://ggplot2.tidyverse.org/ |
-| Tableau Public | https://public.tableau.com/ |
+UpSetR 还有一个 Shiny 地址 https://gehlenborglab.shinyapps.io/upsetr/ 。这次请求返回 202，像是实例在启动，不稳定，所以总表以 GitHub 和 https://upset.app/ 为准。
 
 ---
 
-## 重点条目：与本仓库技术栈直接相关的三层结构
+## 重点条目：和本站现在怎么对应
 
-以下为 **AntV 系（G2 → G2Plot → GPT-Vis）** 与 **Grammar of Graphics 两条线（Vega-Lite / ggplot2）** 的补充说明，已反映在上文总表与分项链接表中。
+### 生信在线作图（SRplot、ImageGP、Hiplot、ChiPlot）
 
-### AntV 系（本仓库默认引擎路径）
+这些站和本仓库最像的地方是：用户拿着一张表，在浏览器里选火山、热图、富集或集合图，再把图带走。它们通常图种更多，也常常在服务端真正跑统计。本站不把统计搬进来，只把已经算好的列画出来，并让同一张表能在静态图和交互图之间切换。
 
-- **GPT-Vis**：https://github.com/antvis/GPT-Vis — 面向「多图表类型集合 + 与大模型/结构化配置结合」场景的 AntV 官方可视化组件与约定。  
-- **G2**：https://github.com/antvis/G2 — 核心语法与渲染；理解 scale、coordinate、mark 等概念有助于阅读本仓库前端逻辑。  
-- **G2Plot**：https://github.com/antvis/G2Plot — 常见图表类型的开箱配置；与本仓库「26 种图表」清单可逐一对照官方示例目录。  
-- **示例入口**：G2 / G2Plot 官网示例见上表「即开即玩」；版本与域名可能随 Ant Group 品牌调整，请以 **antv.antgroup.com** 或 GitHub 仓库说明为准。
+### 热图（ComplexHeatmap、pheatmap、Morpheus）
 
-### Vega-Lite / Vega（规格驱动图表）
+热图的习惯是：行列都可以聚类，树和色块对齐，按行 Z-score 是选项而不是默认。本站静态图和交互图都使用平均连接、欧氏距离，并在图上写明聚类用的是原始数值还是 Z-score 之后的矩阵。
 
-- **在线编辑器**：https://vega.github.io/editor/ — 左侧 JSON、右侧图；适合将「数据 schema → 视觉编码」与本仓库的 JSON 请求体（如 `POST /api/generate`）做对照。  
-- **Vega-Lite**：声明式子集，学习曲线低于完整 Vega。  
-- **与 AntV 关系**：理念同为「数据 + 映射 → 视图」；实现栈不同，适合作为跨栈面试题或教学二选一基准。
+### 火山图和 MA 图（EnhancedVolcano、VolcaNoseR、GEO2R）
 
-### 出版与新闻向（导出与无障碍）
+约定是上下调颜色分开、标出最极端的基因，并用虚线表示 `|log2FC|` 和 p 值阈值。MA 图的虚线画在 y = 0 和正负 log2FC 上。阈值来自页面上的同一组选项。GEO2R 负责从表达矩阵算出这张表，本站从 `log2FoldChange`、`padj`、`baseMean` 接着画。
 
-- **Datawrapper**：强调色盲安全、出版级 SVG/PNG；适合对照本仓库「学术风格主题」的色板与对比度。  
-- **RAWGraphs**：从电子表格到矢量导出，工作流与本仓库「粘贴/上传表格 → 选图 → 导出」最接近之一。  
-- **Flourish**：动效与模板化强；若扩展「故事模式」可参考信息架构，而非底层渲染。
+### 集合与富集（jvenn、InteractiVenn、UpSetR、enrichplot）
 
----
+两个或三个基因集用韦恩图并标出数量；更多集合改 UpSet，并画出集合大小。富集气泡的横轴可以是 GeneRatio，点的大小是基因数，颜色表示显著性。本站不计算富集背景，也不做多重检验校正。
 
-## 扩展条目补充说明（为何入选）
+### 降维（pcaExplorer、iDEP）
 
-- **ECharts**：图表类型与 **地理组件** 极全，国内工程引用率高；与本仓库「地图类」条目形成竞品与文档互查关系。  
-- **Observable Plot / D3**：揭示 **JavaScript 生态内**「低代码封装 vs 全手动绑定」光谱；本仓库位于「封装好的 AntV + 轻量 UI」一侧。  
-- **Grafana / Metabase / Looker Studio**：图表是 **监控或 BI 产品** 的一部分，数据源为数据库或连接器；入选因「时间序列与仪表盘」与本仓库部分图表类型需求重叠，但产品重心不同。  
-- **ggplot2 / Matplotlib / Seaborn**：**静态学术图** 标准路径；与本仓库「PDF/PNG 导出」目标一致，交互与在线协作弱于 Web 工具。  
-- **Mermaid**：非统计图表，但常与研究仓库 README、架构图同事出现；标低分以免与「统计图表工作室」混淆。
+有 PC1/PC2 就直接散点。没有坐标、但是基因×样本矩阵时，本站在浏览器里算前两个主成分，并在标题里写方差解释。方向可以翻转。iDEP 和 pcaExplorer 还会做更多下游，本站停在这张图。
+
+### 通用图引擎（GPT-Vis、ECharts、RAWGraphs、Plotly）
+
+GPT-Vis 仍负责静态通用图，以及 PCA、富集条形、韦恩、箱线、表达谱这类能映射过去的生信图。ECharts 负责交互。RAWGraphs 和 Plotly 说明「表格进、图出」这条路是成立的，但它们不提供上述生信约定，所以分数低于生信作图站。
+
+### 助手
+
+没有找到一个公开、可核验、并且和本站一样「只选站点自己的图、再解释程序算出的摘要」的生信绘图助手，因此没有单列一个 AI 产品。本站的助手如果没配密钥就完全不显示。它不能代替 DESeq2、clusterProfiler 或 GSEA。
 
 ---
 
 ## 使用建议
 
-- **扩展图表类型或校验数据格式**：优先对照 **AntV G2Plot 示例** 与本仓库 README 中的 TSV/CSV 约定。  
-- **设计「数据 → JSON → 渲染」协议**：对照 **Vega-Lite** 与 **GPT-Vis** 的示例 payload，保持字段命名稳定、可版本化。  
-- **提升出版与无障碍质量**：对标 **Datawrapper、RAWGraphs** 的导出设置与配色指南，并抽查 WCAG 对比度。  
-- **评估是否引入地图或大屏**：查阅 **ECharts 地图示例** 与 **Grafana** 的时序模式，再决定是否在单页工具内增加复杂度。
+- 要对一下火山图阈值、基因标签和 MA 图虚线：看 **EnhancedVolcano** 和 **VolcaNoseR**。  
+- 要对热图聚类树和「Z-score 是否打开」：看 **ComplexHeatmap**、**pheatmap** 和 **Morpheus**。  
+- 要对集合图：三个及以下用 **jvenn** 或 **InteractiVenn**，再多看 **UpSetR** 和 https://upset.app/ 。  
+- 要对富集气泡的大小和颜色：看 **enrichplot**。样本散点的方差解释看 **pcaExplorer**。  
+- 要扩展通用图或检查 AntV 还能不能画：看 **GPT-Vis** 和 **G2**。交互行为看 **ECharts**。  
+- 用户如果只有原始计数、还没有 log2FC 或通路表：应先用 **GEO2R**、**DESeq2** 或 **iDEP** 算出表，再上传到本站。本站不会假装已经做完这些检验。
 
 ---
 
-## 与 Vercel 部署的关系（本仓库）
+## 与本仓库实现的关系
 
-- 本文件位于 **`data-visualization/相关性资源集/`**，仅为 **Markdown 文档**，不参与 `node server.js` 的静态资源路径，也不被 `vercel.json` 或 `api/generate.js` 引用。  
-- **不会修改** 构建入口（`index.html`、`api/`、`vercel.json`、`package.json`），对 Vercel 默认静态部署与 Serverless 路由无影响。  
-- 若未来使用 `vercel.json` 的 `output` 或 monorepo 子目录根，请保持 **项目根仍为当前应用根目录**；文档目录可继续作为纯文档保留。
+已经收进页面、而不是只写在本文里的约定：
+
+- 火山图和 MA 图的阈值虚线，静态和交互使用同一组 `fcThreshold` / `pThreshold`。  
+- 火山图和 MA 图标出上下调里最靠前的基因名。  
+- 热图做行、列平均连接聚类，并画出树；Z-score 默认关闭。  
+- UpSet 增加集合大小条。富集气泡按显著性渐变上色。  
+- 由表达矩阵计算的 PCA 在静态图标题中写出 PC1/PC2 方差解释。
+
+仍明确不做：通路富集的背景基因检验、p 值校正、差异分析模型、单细胞流程和用户登录。
 
 ---
 
-*整理说明：基于本仓库 DataViz Studio 定位与公开网络检索、领域常识汇编；链接与产品形态可能随时间变更，请以各项目官方页面为准。*
+*整理说明：条目和链接在 2026-12-01 用公开页面实际请求核过。打不开或返回 404 的地址没有放进总表。产品形态以后可能变，以各项目自己的页面为准。*

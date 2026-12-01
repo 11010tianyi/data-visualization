@@ -135,9 +135,9 @@
       const input = document.createElement('input');
       input.type = 'checkbox';
       input.id = 'opt_zscore';
-      input.checked = true;
+      input.checked = false;
       wrap.appendChild(input);
-      wrap.appendChild(document.createTextNode('按行 Z-score'));
+      wrap.appendChild(document.createTextNode('按行 Z-score（默认关闭，避免几乎不变的基因被拉成强烈红蓝）'));
       box.appendChild(wrap);
     }
     if (key === 'gene_venn' || key === 'upset') {
@@ -168,7 +168,7 @@
     help.className = 'map-help';
     help.textContent = key === 'pca'
       ? '如果表里已有 PC1/PC2，会直接画散点；如果是基因×样本矩阵，则在浏览器里计算前两个主成分。'
-      : '列是按表头自动识别的，可以改。静态图里火山、MA、PCA、富集条形、韦恩、箱线和表达谱走 AntV；热图、UpSet 和气泡图在本地画成 PNG。';
+      : '列是按表头自动识别的，可以改。火山图和 MA 图的虚线、热图聚类树、UpSet 集合大小都在本地绘制；PCA、富集条形、韦恩、箱线和表达谱的静态图走 AntV。';
     box.appendChild(help);
     box.dataset.ready = '1';
   }
@@ -258,7 +258,7 @@
     const hint = document.getElementById('modeHint');
     if (hint) {
       hint.textContent = isStatic
-        ? '静态图保留 AntV 出图，用来导出 PNG/PDF。热图、UpSet 和富集气泡图由浏览器绘成 PNG。'
+        ? '静态图：通用图和一部分生信图走 AntV。火山图、MA 图和热图在本地绘制，带阈值虚线或聚类树。'
         : '交互图用同一份已上传的数据在 ECharts 里悬停、缩放和切换图例。';
     }
     if (regenerate && uploadedData && selectedChart && document.getElementById('chartOutput').classList.contains('show')) {
@@ -275,6 +275,10 @@
     const host = document.getElementById('echartsHost');
     const sheet = document.getElementById('sheetHost');
     if (img) img.style.display = 'none';
+    const frame = document.getElementById('chartFrame');
+    if (frame) frame.classList.remove('with-tree');
+    const layout = document.getElementById('heatLayout');
+    if (layout) layout.style.display = 'none';
     if (host) {
       host.style.display = 'none';
       if (window.echarts) {
@@ -299,10 +303,14 @@
   window.showStaticCanvas = function (prepared, opts) {
     const canvas = CanvasCharts.draw(prepared, opts);
     const note = prepared.canvasKind === 'heatmap'
-      ? '静态图 · 本地绘制的表达热图'
-      : prepared.canvasKind === 'upset'
-        ? '静态图 · 本地绘制的 UpSet'
-        : '静态图 · 本地绘制的富集气泡图';
+      ? '静态图 · 表达热图，含行列聚类树'
+      : prepared.canvasKind === 'volcano'
+        ? '静态图 · 火山图，虚线为 |log2FC| 与 p 阈值'
+        : prepared.canvasKind === 'ma'
+          ? '静态图 · MA 图，虚线为 y=0 与 |log2FC| 阈值'
+          : prepared.canvasKind === 'upset'
+            ? '静态图 · UpSet，左侧条为集合大小'
+            : '静态图 · 富集气泡图，颜色表示显著性';
     finishImage(canvas.toDataURL('image/png'), note);
   };
 
@@ -380,6 +388,29 @@
     });
     generatedUrl = chart.getDataURL({ type: 'png', pixelRatio: 2, backgroundColor: option.backgroundColor || '#faf9f5' });
     document.getElementById('spinner').style.display = 'none';
+    if (key === 'heatmap' && window.__lastPrepared && window.__lastPrepared.spec && window.__lastPrepared.spec.rowTree) {
+      const frame = document.getElementById('chartFrame');
+      const layout = document.getElementById('heatLayout');
+      const spec = window.__lastPrepared.spec;
+      frame.classList.add('with-tree');
+      layout.style.display = 'block';
+      document.getElementById('heatCaption').textContent = spec.clusterLabel || '';
+      const grid = chart.getModel().getComponent('grid').coordinateSystem.getRect();
+      const col = document.getElementById('colTree');
+      const row = document.getElementById('rowTree');
+      col.style.left = (host.offsetLeft + grid.x) + 'px';
+      col.style.top = (host.offsetTop + grid.y - 52) + 'px';
+      col.style.width = grid.width + 'px';
+      col.style.height = '48px';
+      row.style.left = (host.offsetLeft + grid.x - 96) + 'px';
+      row.style.top = (host.offsetTop + grid.y) + 'px';
+      row.style.width = '92px';
+      row.style.height = grid.height + 'px';
+      CanvasCharts.paintDendrogram(col, spec.colTree, 'top');
+      CanvasCharts.paintDendrogram(row, spec.rowTree, 'left');
+      chart.resize();
+      note = '交互图 · ECharts 热图，两侧为聚类树';
+    }
     setEngineNote(note);
     toast('交互图已生成', 'ok');
     if (window.__echartResize) window.removeEventListener('resize', window.__echartResize);
@@ -417,6 +448,15 @@
     if (typeof options.zscore === 'boolean' && document.getElementById('opt_zscore')) document.getElementById('opt_zscore').checked = options.zscore;
   }
 
+  async function readAssist(res) {
+    const text = await res.text();
+    let data = null;
+    try { data = JSON.parse(text); } catch (e) { data = null; }
+    const fallback = '助手超时。Vercel Hobby 常常在大约 10 秒切断无服务器函数，这次没有拿到完整结果。请缩短补充说明后重试。';
+    if (!res.ok || !data) throw new Error((data && (data.detail || data.error)) || fallback);
+    return data;
+  }
+
   async function runAssistant() {
     if (!uploadedData) return toast('请先上传数据', 'err');
     const btn = document.getElementById('aiRun');
@@ -435,10 +475,10 @@
           profile: BioData.profile(uploadedData)
         })
       });
-      const plan = await planRes.json();
-      if (!planRes.ok || !plan.arguments) {
-        if (plan && plan.enabled === false) document.getElementById('aiCard').hidden = true;
-        throw new Error((plan && plan.error) || '没有得到绘图方案');
+      const plan = await readAssist(planRes);
+      if (!plan.arguments) {
+        if (plan.enabled === false) document.getElementById('aiCard').hidden = true;
+        throw new Error(plan.error || '没有得到绘图方案');
       }
       out.textContent = (plan.reason ? plan.reason + '\n\n' : '') + '正在用站点自己的绘图出图…';
       applyAssistantSpec(plan.arguments);
@@ -459,8 +499,8 @@
           summary: window.__lastSummary
         })
       });
-      const analysis = await analysisRes.json();
-      if (!analysisRes.ok) throw new Error(analysis.error || '解读失败');
+      const analysis = await readAssist(analysisRes);
+      if (!analysis.analysis) throw new Error(analysis.error || '解读失败');
       out.textContent = (plan.reason ? plan.reason + '\n\n' : '') + (analysis.analysis || '');
     } catch (err) {
       out.textContent = err.message || '助手暂时不可用';

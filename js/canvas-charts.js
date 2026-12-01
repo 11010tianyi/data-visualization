@@ -30,28 +30,212 @@
     ctx.fillText(title || '', w / 2, 26);
   }
 
+  function dendroLayout(tree) {
+    if (!tree) return null;
+    function clone(node) {
+      if (!node) return null;
+      if (!node.left && !node.right) return { index: node.index, height: node.height || 0, leaf: true };
+      return { height: node.height || 0, leaf: false, left: clone(node.left), right: clone(node.right) };
+    }
+    const root = clone(tree);
+    let i = 0;
+    function assign(node) {
+      if (!node) return;
+      if (node.leaf) { node.x = i + 0.5; i++; return; }
+      assign(node.left);
+      assign(node.right);
+      node.x = (node.left.x + node.right.x) / 2;
+    }
+    assign(root);
+    return { root: root, leaves: i, max: root.height || 1 };
+  }
+
+  function placeDendro(root, layout, box, orientation) {
+    function walk(node) {
+      if (node.leaf) {
+        const along = node.x / layout.leaves;
+        if (orientation === 'top') {
+          node.px = box.x + along * box.w;
+          node.py = box.y + box.h;
+        } else {
+          node.py = box.y + along * box.h;
+          node.px = box.x + box.w;
+        }
+        return;
+      }
+      walk(node.left);
+      walk(node.right);
+      const depth = box.w && orientation !== 'top'
+        ? (node.height / layout.max) * box.w
+        : (node.height / layout.max) * box.h;
+      if (orientation === 'top') {
+        node.px = (node.left.px + node.right.px) / 2;
+        node.py = box.y + box.h - depth;
+      } else {
+        node.py = (node.left.py + node.right.py) / 2;
+        node.px = box.x + box.w - depth;
+      }
+    }
+    walk(root);
+  }
+
+  function strokePlaced(ctx, node, orientation) {
+    if (!node || node.leaf) return;
+    ctx.beginPath();
+    if (orientation === 'top') {
+      ctx.moveTo(node.left.px, node.left.py);
+      ctx.lineTo(node.left.px, node.py);
+      ctx.lineTo(node.right.px, node.py);
+      ctx.lineTo(node.right.px, node.right.py);
+    } else {
+      ctx.moveTo(node.left.px, node.left.py);
+      ctx.lineTo(node.px, node.left.py);
+      ctx.lineTo(node.px, node.right.py);
+      ctx.lineTo(node.right.px, node.right.py);
+    }
+    ctx.stroke();
+    strokePlaced(ctx, node.left, orientation);
+    strokePlaced(ctx, node.right, orientation);
+  }
+
+  function paintDendrogram(canvas, tree, orientation) {
+    const layout = dendroLayout(tree);
+    const cssW = Math.max(40, canvas.clientWidth || 80);
+    const cssH = Math.max(40, canvas.clientHeight || 80);
+    canvas.width = cssW * 2;
+    canvas.height = cssH * 2;
+    const ctx = canvas.getContext('2d');
+    ctx.setTransform(2, 0, 0, 2, 0, 0);
+    ctx.clearRect(0, 0, cssW, cssH);
+    ctx.strokeStyle = '#243126';
+    ctx.lineWidth = 1;
+    if (!layout || layout.leaves < 2) return;
+    const box = { x: 2, y: 2, w: cssW - 4, h: cssH - 4 };
+    placeDendro(layout.root, layout, box, orientation);
+    strokePlaced(ctx, layout.root, orientation);
+  }
+
+  function drawDendroInBox(ctx, tree, box, orientation) {
+    const layout = dendroLayout(tree);
+    if (!layout || layout.leaves < 2) return;
+    ctx.save();
+    ctx.strokeStyle = '#243126';
+    ctx.lineWidth = 1;
+    placeDendro(layout.root, layout, box, orientation);
+    strokePlaced(ctx, layout.root, orientation);
+    ctx.restore();
+  }
+
+  const GROUP_COLOR = { '上调': '#E64B35', '下调': '#4DBBD5', '不显著': '#B0AEA5' };
+
+  function drawScatterGuide(ctx, spec, w, h, opts) {
+    const dark = opts.theme === 'dark';
+    drawTitle(ctx, opts.title, w, dark);
+    const points = spec.points || [];
+    const left = 72;
+    const right = 24;
+    const top = 58;
+    const bottom = 52;
+    const xs = points.map(function (p) { return p.x; }).concat(spec.guides && spec.guides.x || []);
+    const ys = points.map(function (p) { return p.y; }).concat(spec.guides && spec.guides.y || []);
+    let minX = Math.min.apply(null, xs.concat([0]));
+    let maxX = Math.max.apply(null, xs.concat([0]));
+    let minY = Math.min.apply(null, ys.concat([0]));
+    let maxY = Math.max.apply(null, ys.concat([0]));
+    const padX = (maxX - minX) * 0.08 || 0.5;
+    const padY = (maxY - minY) * 0.08 || 0.5;
+    minX -= padX; maxX += padX; minY -= padY; maxY += padY;
+    const plotW = w - left - right;
+    const plotH = h - top - bottom;
+    function X(v) { return left + ((v - minX) / (maxX - minX || 1)) * plotW; }
+    function Y(v) { return top + (1 - (v - minY) / (maxY - minY || 1)) * plotH; }
+    ctx.strokeStyle = dark ? '#3a3a36' : '#e4e1d6';
+    ctx.strokeRect(left, top, plotW, plotH);
+    ctx.setLineDash([5, 4]);
+    ctx.strokeStyle = '#6e6c64';
+    (spec.guides && spec.guides.x || []).forEach(function (v) {
+      ctx.beginPath(); ctx.moveTo(X(v), top); ctx.lineTo(X(v), top + plotH); ctx.stroke();
+    });
+    (spec.guides && spec.guides.y || []).forEach(function (v) {
+      ctx.beginPath(); ctx.moveTo(left, Y(v)); ctx.lineTo(left + plotW, Y(v)); ctx.stroke();
+    });
+    ctx.setLineDash([]);
+    const labelSet = {};
+    (spec.labels || []).forEach(function (name) { labelSet[name] = true; });
+    points.forEach(function (p) {
+      ctx.beginPath();
+      ctx.fillStyle = GROUP_COLOR[p.group] || '#0072B2';
+      ctx.arc(X(p.x), Y(p.y), p.group === '不显著' ? 3 : 4.5, 0, Math.PI * 2);
+      ctx.fill();
+    });
+    ctx.fillStyle = dark ? '#f3f1ea' : '#141413';
+    ctx.font = '11px sans-serif';
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'bottom';
+    points.forEach(function (p) {
+      if (!p.label || !labelSet[p.label]) return;
+      ctx.fillText(String(p.label).slice(0, 12), X(p.x) + 5, Y(p.y) - 2);
+    });
+    ctx.fillStyle = dark ? '#d5d2c8' : '#333';
+    ctx.font = '12px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'top';
+    ctx.fillText(spec.xName || 'x', left + plotW / 2, top + plotH + 28);
+    ctx.save();
+    ctx.translate(18, top + plotH / 2);
+    ctx.rotate(-Math.PI / 2);
+    ctx.fillText(spec.yName || 'y', 0, 0);
+    ctx.restore();
+    const groups = ['上调', '下调', '不显著'];
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    ctx.font = '12px sans-serif';
+    groups.forEach(function (g, i) {
+      const x = left + i * 90;
+      ctx.beginPath();
+      ctx.fillStyle = GROUP_COLOR[g];
+      ctx.arc(x, 40, 4, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = dark ? '#f3f1ea' : '#141413';
+      ctx.fillText(g, x + 8, 40);
+    });
+    ctx.fillStyle = '#6e6c64';
+    ctx.font = '11px sans-serif';
+    ctx.textAlign = 'right';
+    const guideText = spec.guides && spec.guides.y && spec.guides.x && spec.guides.x.length
+      ? '虚线：|log2FC| = ' + spec.fcThreshold + '，p = ' + spec.pThreshold
+      : '虚线：y = 0 与 |log2FC| = ' + spec.fcThreshold;
+    ctx.fillText(guideText, w - 16, 40);
+  }
+
   function drawHeatmap(ctx, spec, w, h, opts) {
     const dark = opts.theme === 'dark';
     drawTitle(ctx, opts.title, w, dark);
     const genes = spec.genes || [];
     const samples = spec.samples || [];
-    const left = 108;
-    const top = 44;
+    const treeW = spec.rowTree ? 54 : 8;
+    const treeH = spec.colTree ? 46 : 8;
+    const left0 = 108;
+    const left = left0 + treeW;
+    const top = 36 + treeH;
     const legendW = 16;
     const right = 36;
-    const bottom = samples.some(function (s) { return String(s).length > 4; }) ? 64 : 42;
+    const bottom = (samples.some(function (s) { return String(s).length > 4; }) ? 64 : 42) + 18;
     const cw = Math.max(8, (w - left - right - legendW - 12) / Math.max(samples.length, 1));
     const ch = Math.max(8, (h - top - bottom) / Math.max(genes.length, 1));
-    const z = !!spec.zscore || ((spec.min || 0) < 0 && (spec.max || 0) > 0);
+    const z = !!spec.zscore;
+    const divergingScale = z || ((spec.min || 0) < 0 && (spec.max || 0) > 0);
     const min = z ? -2.5 : spec.min;
     const max = z ? 2.5 : spec.max;
     const span = (max - min) || 1;
+    if (spec.colTree) drawDendroInBox(ctx, spec.colTree, { x: left, y: top - treeH, w: samples.length * cw, h: treeH - 4 }, 'top');
+    if (spec.rowTree) drawDendroInBox(ctx, spec.rowTree, { x: left - treeW, y: top, w: treeW - 6, h: genes.length * ch }, 'left');
     genes.forEach(function (g, gi) {
       samples.forEach(function (_, si) {
         const v = spec.matrix[gi][si];
         if (v == null) return;
         const t = (Math.max(min, Math.min(max, v)) - min) / span;
-        ctx.fillStyle = z ? diverging(t) : sequential(t);
+        ctx.fillStyle = divergingScale ? diverging(t) : sequential(t);
         ctx.fillRect(left + si * cw, top + gi * ch, Math.ceil(cw), Math.ceil(ch));
       });
     });
@@ -60,7 +244,7 @@
     ctx.textAlign = 'right';
     ctx.textBaseline = 'middle';
     genes.forEach(function (g, gi) {
-      ctx.fillText(String(g).slice(0, 16), left - 6, top + gi * ch + ch / 2);
+      ctx.fillText(String(g).slice(0, 16), left0 - 6, top + gi * ch + ch / 2);
     });
     ctx.save();
     ctx.textAlign = 'left';
@@ -73,10 +257,16 @@
     });
     ctx.restore();
     const lx = w - right - 4;
+    const heatH = Math.max(genes.length * ch, 40);
     for (let i = 0; i < 80; i++) {
-      ctx.fillStyle = z ? diverging(1 - i / 79) : sequential(1 - i / 79);
-      ctx.fillRect(lx, top + i * ((genes.length * ch) / 80), legendW, (genes.length * ch) / 80 + 1);
+      ctx.fillStyle = divergingScale ? diverging(1 - i / 79) : sequential(1 - i / 79);
+      ctx.fillRect(lx, top + i * (heatH / 80), legendW, heatH / 80 + 1);
     }
+    ctx.fillStyle = '#6e6c64';
+    ctx.font = '11px sans-serif';
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'alphabetic';
+    ctx.fillText(spec.clusterLabel || '聚类', 16, h - 8);
   }
 
   function drawUpset(ctx, spec, w, h, opts) {
@@ -90,6 +280,8 @@
     const matrixTop = top + barH + 16;
     const colW = Math.max(18, Math.min(48, (w - left - 24) / Math.max(cols.length, 1)));
     const maxCount = Math.max.apply(null, cols.map(function (c) { return c.count; }).concat([1]));
+    const setSizes = spec.setSizes || [];
+    const maxSet = Math.max.apply(null, setSizes.concat([1]));
     ctx.fillStyle = '#d97757';
     cols.forEach(function (c, i) {
       const bh = (c.count / maxCount) * (barH - 16);
@@ -107,8 +299,19 @@
     ctx.textBaseline = 'middle';
     ctx.fillStyle = dark ? '#f3f1ea' : '#141413';
     sets.forEach(function (s, si) {
-      ctx.fillText(String(s).slice(0, 16), left - 8, matrixTop + si * rowH + rowH / 2);
+      const y = matrixTop + si * rowH + rowH / 2;
+      if (setSizes[si] != null) {
+        const bw = (setSizes[si] / maxSet) * 42;
+        ctx.fillStyle = '#4C78A8';
+        ctx.fillRect(left - 58, y - 4, bw, 8);
+      }
+      ctx.fillStyle = dark ? '#f3f1ea' : '#141413';
+      ctx.fillText(String(s).slice(0, 12), left - 8, y);
     });
+    ctx.fillStyle = '#6e6c64';
+    ctx.font = '11px sans-serif';
+    ctx.textAlign = 'left';
+    ctx.fillText('左侧条为集合大小', 16, h - 10);
     cols.forEach(function (c, i) {
       const x = left + i * colW + colW / 2;
       let prev = null;
@@ -159,8 +362,12 @@
       if (xVal == null) return;
       const x = left + ((xVal - min) / span) * (w - left - right);
       const radius = 4 + Math.sqrt(Math.max(d.count, 1));
+      const scores = items.map(function (d) { return d.score; }).filter(function (v) { return v != null; });
+      const sMin = Math.min.apply(null, scores.concat([0]));
+      const sMax = Math.max.apply(null, scores.concat([1]));
+      const t = (d.score - sMin) / ((sMax - sMin) || 1);
       ctx.beginPath();
-      ctx.fillStyle = d.category === 'KEGG' ? '#4C78A8' : '#E64B35';
+      ctx.fillStyle = sequential(t);
       ctx.arc(x, y, Math.min(radius, rowH / 2), 0, Math.PI * 2);
       ctx.fill();
     });
@@ -182,8 +389,9 @@
     if (prepared.canvasKind === 'heatmap') drawHeatmap(ctx, prepared.spec, w, h, opts || {});
     else if (prepared.canvasKind === 'upset') drawUpset(ctx, prepared.spec, w, h, opts || {});
     else if (prepared.canvasKind === 'godot') drawDot(ctx, prepared.spec, w, h, opts || {});
+    else if (prepared.canvasKind === 'volcano' || prepared.canvasKind === 'ma') drawScatterGuide(ctx, prepared.spec, w, h, opts || {});
     return canvas;
   }
 
-  return { draw: draw };
+  return { draw: draw, paintDendrogram: paintDendrogram };
 });

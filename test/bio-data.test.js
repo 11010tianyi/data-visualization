@@ -33,12 +33,17 @@ assert.strictEqual(volcano.summary.down, 3);
 assert.strictEqual(volcano.summary.ns, 3);
 assert.ok(volcano.summary.topUp.indexOf('MYC') !== -1);
 assert.ok(volcano.summary.topDown.indexOf('TNF') !== -1);
+assert.strictEqual(volcano.canvasKind, 'volcano');
+assert.deepStrictEqual(volcano.spec.guides.x, [1, -1]);
+assert.strictEqual(volcano.spec.guides.y.length, 1);
+assert.ok(volcano.spec.guides.y[0] > 1);
 assert.ok(volcano.antvFields.data.every(function (d) { return typeof d.x === 'number' && typeof d.y === 'number' && d.group; }));
 const myc = volcano.spec.points.find(function (p) { return p.label === 'MYC'; });
 assert.ok(myc.y > 4);
 
 const ma = Bio.prepare('ma', volcanoRows, {});
-assert.strictEqual(ma.engine, 'antv');
+assert.strictEqual(ma.canvasKind, 'ma');
+assert.deepStrictEqual(ma.spec.guides.y, [1, -1, 0]);
 const gapdh = ma.spec.points.find(function (p) { return p.label === 'GAPDH'; });
 assert.ok(gapdh.x > 3);
 close(gapdh.y, 0.2, 1e-6);
@@ -58,6 +63,20 @@ const heatDet = Bio.detect(heatRows);
 assert.strictEqual(heatDet.shape, 'matrix');
 assert.ok(heatDet.suggestions.indexOf('heatmap') !== -1);
 assert.ok(heatDet.suggestions.indexOf('pca') !== -1);
+
+const rawHeat = Bio.prepare('heatmap', heatRows, { topN: 10 });
+assert.strictEqual(rawHeat.summary.zscore, false);
+assert.ok(rawHeat.spec.clusterLabel.indexOf('原始数值') !== -1);
+assert.ok(rawHeat.spec.rowTree && rawHeat.spec.colTree);
+function contiguous(names, group) {
+  const idx = group.map(function (name) { return names.indexOf(name); }).sort(function (a, b) { return a - b; });
+  return idx[idx.length - 1] - idx[0] === idx.length - 1;
+}
+assert.ok(contiguous(rawHeat.spec.genes, ['G3', 'G4', 'G5']));
+assert.ok(contiguous(rawHeat.spec.samples, ['A1', 'A2']));
+assert.ok(contiguous(rawHeat.spec.samples, ['B1', 'B2']));
+const flatCell = rawHeat.spec.matrix.some(function (row) { return row.indexOf(5) !== -1; });
+assert.strictEqual(flatCell, true);
 
 const heat = Bio.prepare('heatmap', heatRows, { topN: 3, zscore: true });
 assert.strictEqual(heat.engine, 'canvas');

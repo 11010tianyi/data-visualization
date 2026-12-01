@@ -485,6 +485,7 @@
             justify-content: center;
             background: var(--light);
             overflow: hidden;
+            position: relative;
         }
         #spinner { margin: 160px auto; }
         .chart-frame img {
@@ -661,6 +662,9 @@
             overflow: auto;
         }
         #echartsHost { width: 100%; min-height: 420px; display: none; }
+        #heatLayout { display: none; }
+        #heatCaption { margin: 0; padding: 8px 12px 0; color: var(--mid-gray); font-size: 0.78em; }
+        #colTree, #rowTree { position: absolute; pointer-events: none; z-index: 4; background: transparent; }
         #sheetHost { display: none; width: 100%; overflow: auto; max-height: 520px; }
         #sheetHost table { width: 100%; border-collapse: collapse; font-size: 0.85em; }
         #sheetHost th { background: var(--dark); color: var(--light); padding: 7px 10px; text-align: left; position: sticky; top: 0; }
@@ -690,7 +694,7 @@
         <button type="button" class="mode-btn active" id="modeStatic" aria-pressed="true">静态图</button>
         <button type="button" class="mode-btn" id="modeInteractive" aria-pressed="false">交互图</button>
     </div>
-    <p class="mode-hint" id="modeHint">静态图保留 AntV 出图，用来导出 PNG/PDF。热图、UpSet 和富集气泡图由浏览器绘成 PNG。</p>
+    <p class="mode-hint" id="modeHint">静态图：通用图和一部分生信图走 AntV。火山图、MA 图和热图在本地绘制，带阈值虚线或聚类树。</p>
     <div class="header-stats">
         <div class="stat"><div class="stat-num" id="statCharts">36</div><div class="stat-label">图表类型</div></div>
         <div class="stat"><div class="stat-num" id="statCats">10</div><div class="stat-label">分类</div></div>
@@ -779,6 +783,11 @@
     <div class="chart-frame" id="chartFrame">
         <div class="spinner" id="spinner"></div>
         <img id="chartImg" alt="图表" style="display:none">
+        <div id="heatLayout">
+            <p id="heatCaption"></p>
+            <canvas id="colTree"></canvas>
+            <canvas id="rowTree"></canvas>
+        </div>
         <div id="echartsHost"></div>
         <div id="sheetHost"></div>
     </div>
@@ -1234,6 +1243,10 @@ function buildArgs(key, data, opts) {
         if (key === 'pca') {
             fields.axisXTitle = 'PC1';
             fields.axisYTitle = 'PC2';
+            if (prepared.summary && prepared.summary.varExp) {
+                const ve = prepared.summary.varExp;
+                base.title = (opts.title || 'PCA') + '（PC1 ' + (Math.round(ve[0] * 1000) / 10) + '%，PC2 ' + (Math.round(ve[1] * 1000) / 10) + '%）';
+            }
         } else if (prepared.spec) {
             if (prepared.spec.xName) fields.axisXTitle = prepared.spec.xName;
             if (prepared.spec.yName) fields.axisYTitle = prepared.spec.yName;

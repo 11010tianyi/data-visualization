@@ -17,7 +17,7 @@ const PLAN_SYSTEM = [
   '{"tool":"plot","reason":"一句话说明为何选这张图","arguments":{"chartKey":"","title":"","mode":"static或interactive，不确定就省略","columnMap":{},"options":{}}}',
   'chartKey 只能是：' + ALLOWED_CHARTS.join(', ') + '。',
   'columnMap 的值必须是用户表格里真实存在的列名，不要发明列。常用键：x、y、label、p、group、term、count、generatio、category、sample、value、set。',
-  'options 只使用 fcThreshold（log2FC 绝对值阈值）、pThreshold、topN、zscore（布尔）。',
+  'options 只使用 fcThreshold（log2FC 绝对值阈值）、pThreshold、topN、zscore（布尔，默认不要设为 true）。',
   '有 log2FC 和 p/padj 时优先火山图；有均值得分和 log2FC 时可以选 MA 图；基因×样本矩阵用热图，样本聚类问题用 PCA；通路表用 go_bar 或 go_dot；两个或三个基因集用 gene_venn，更多用 upset。',
   '用户明确说要交互、缩放或悬停时 mode 用 interactive；明确说要投稿、PNG 或 PDF 时 mode 用 static。'
 ].join('\n');
@@ -25,7 +25,7 @@ const PLAN_SYSTEM = [
 const ANALYZE_SYSTEM = [
   '你是生物信息学作图结果的解读助手。程序已经根据表格算出 summary，图也已经由站点自己画出。',
   '只返回 JSON：{"analysis":"..."}',
-  'analysis 用中文，写成 3 到 5 段短文。',
+  'analysis 用中文，写成 2 到 3 段短文，总长度控制在 400 字以内。',
   '先说明这张图在比较什么，再引用 summary 里的数字和名字。不要编造 summary 里没有的 p 值、基因或通路。',
   '单独用一段写注意事项：阈值是人为设定、只报告 p 而没有校正、Z-score 只表示相对高低、PCA 坐标方向可以翻转、富集分析这里没有背景基因集、交集大小不等于功能相关。只写和当前图有关的那几条。',
   '不要做医疗诊断，不要建议放宽统计标准来得到显著结果。'
@@ -43,22 +43,40 @@ function parseModelJson(text) {
   return JSON.parse(raw);
 }
 
+function timeoutDetail() {
+  return '这次请求在 8 秒内没有完成。Vercel Hobby 通常只给无服务器函数大约 10 秒，所以这里会提前停下并说明原因，而不是等到平台把连接掐断。请缩短补充说明后再试一次。';
+}
+
 function clipProfile(profile) {
   const src = profile && typeof profile === 'object' ? profile : {};
+  const stats = {};
+  const rawStats = src.stats && typeof src.stats === 'object' ? src.stats : {};
+  Object.keys(rawStats).slice(0, 12).forEach(function (key) {
+    const item = rawStats[key] || {};
+    stats[key] = item.type === 'number'
+      ? { type: 'number', min: item.min, max: item.max }
+      : { type: item.type || 'category', examples: Array.isArray(item.examples) ? item.examples.slice(0, 3) : [] };
+  });
   return {
     rowCount: src.rowCount || 0,
-    columns: Array.isArray(src.columns) ? src.columns.slice(0, 40) : [],
+    columns: Array.isArray(src.columns) ? src.columns.slice(0, 16) : [],
     roles: src.roles && typeof src.roles === 'object' ? src.roles : {},
-    suggestions: Array.isArray(src.suggestions) ? src.suggestions.slice(0, 12) : [],
+    suggestions: Array.isArray(src.suggestions) ? src.suggestions.slice(0, 6) : [],
     shape: src.shape || '',
-    numericCols: Array.isArray(src.numericCols) ? src.numericCols.slice(0, 40) : [],
-    stats: src.stats && typeof src.stats === 'object' ? src.stats : {},
-    preview: Array.isArray(src.preview) ? src.preview.slice(0, 12) : []
+    stats: stats,
+    preview: (Array.isArray(src.preview) ? src.preview : []).slice(0, 4).map(function (row) {
+      const out = {};
+      Object.keys(row || {}).slice(0, 8).forEach(function (key) {
+        const value = row[key];
+        out[key] = typeof value === 'string' ? value.slice(0, 24) : value;
+      });
+      return out;
+    })
   };
 }
 
 function buildPlanMessages(body) {
-  const question = String((body && body.question) || '').slice(0, 1000);
+  const question = String((body && body.question) || '').slice(0, 400);
   const mode = body && body.mode === 'interactive' ? 'interactive' : 'static';
   return [
     { role: 'system', content: PLAN_SYSTEM },
@@ -67,7 +85,7 @@ function buildPlanMessages(body) {
 }
 
 function buildAnalyzeMessages(body) {
-  const question = String((body && body.question) || '').slice(0, 1000);
+  const question = String((body && body.question) || '').slice(0, 400);
   const chartKey = ALLOWED_CHARTS.indexOf(body && body.chartKey) === -1 ? 'unknown' : body.chartKey;
   const summary = body && body.summary && typeof body.summary === 'object' ? body.summary : {};
   return [
@@ -122,23 +140,34 @@ function sanitizePlan(raw, profile) {
 }
 
 async function callDeepSeek(apiKey, messages, temperature) {
-  async function once(useJson) {
-    const payload = { model: MODEL, messages: messages, temperature: temperature };
-    if (useJson) payload.response_format = { type: 'json_object' };
-    const response = await fetch(DEEPSEEK_URL, {
+  const payload = {
+    model: MODEL,
+    messages: messages,
+    temperature: temperature,
+    max_tokens: temperature < 0.2 ? 240 : 480,
+    response_format: { type: 'json_object' }
+  };
+  let response;
+  try {
+    response = await fetch(DEEPSEEK_URL, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
         Authorization: 'Bearer ' + apiKey
       },
       body: JSON.stringify(payload),
-      signal: typeof AbortSignal !== 'undefined' && AbortSignal.timeout ? AbortSignal.timeout(25000) : undefined
+      signal: typeof AbortSignal !== 'undefined' && AbortSignal.timeout ? AbortSignal.timeout(8000) : undefined
     });
-    return { ok: response.ok, status: response.status, text: await response.text() };
+  } catch (err) {
+    if (err && (err.name === 'TimeoutError' || err.name === 'AbortError')) {
+      const timeout = new Error('助手超时');
+      timeout.status = 504;
+      timeout.detail = timeoutDetail();
+      throw timeout;
+    }
+    throw err;
   }
-
-  let result = await once(true);
-  if (result.status === 400) result = await once(false);
+  const result = { ok: response.ok, status: response.status, text: await response.text() };
   if (!result.ok) {
     const error = new Error('DeepSeek 请求失败');
     error.status = 502;
@@ -174,7 +203,7 @@ async function handler(req, res) {
   }
   body = body || {};
   try {
-    if (JSON.stringify(body).length > 120000) return res.status(413).json({ error: '请求过大' });
+    if (JSON.stringify(body).length > 40000) return res.status(413).json({ error: '请求过大' });
   } catch (e) {
     return res.status(400).json({ error: 'Invalid JSON' });
   }
@@ -192,6 +221,8 @@ async function handler(req, res) {
     }
     return res.status(400).json({ error: 'stage 必须是 plan 或 analyze' });
   } catch (err) {
+    const timedOut = err && (err.name === 'TimeoutError' || err.name === 'AbortError' || err.status === 504);
+    if (timedOut) return res.status(504).json({ error: '助手超时', detail: timeoutDetail() });
     return res.status(err.status || 500).json({
       error: '助手调用失败',
       detail: scrub(err.detail || err.message || '', apiKey).slice(0, 180)
@@ -206,5 +237,7 @@ module.exports._test = {
   sanitizePlan: sanitizePlan,
   buildPlanMessages: buildPlanMessages,
   buildAnalyzeMessages: buildAnalyzeMessages,
-  parseModelJson: parseModelJson
+  parseModelJson: parseModelJson,
+  clipProfile: clipProfile,
+  timeoutDetail: timeoutDetail
 };

@@ -72,6 +72,16 @@ function mockRes() {
 
   assert.deepStrictEqual(assist._test.parseModelJson('```json\n{"analysis":"ok"}\n```'), { analysis: 'ok' });
   assert.strictEqual(assist._test.scrub('token sk-test-secret-value end', 'sk-test-secret-value'), 'token [redacted] end');
+const clipped = assist._test.clipProfile({
+  columns: ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i', 'j', 'k', 'l', 'm', 'n', 'o', 'p', 'q'],
+  preview: [1, 2, 3, 4, 5, 6].map(function (n) { return { gene: 'G' + n, note: 'x'.repeat(40) }; }),
+  stats: { gene: { type: 'category', examples: ['a', 'b', 'c', 'd'] } }
+});
+assert.strictEqual(clipped.preview.length, 4);
+assert.strictEqual(clipped.columns.length, 16);
+assert.strictEqual(clipped.preview[0].note.length, 24);
+assert.ok(assist._test.timeoutDetail().indexOf('Hobby') !== -1);
+assert.ok(assist._test.timeoutDetail().indexOf('8 秒') !== -1);
 
   if (previous == null) delete process.env.DEEPSEEK_API_KEY;
   else process.env.DEEPSEEK_API_KEY = previous;

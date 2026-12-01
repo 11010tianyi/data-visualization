@@ -145,13 +145,28 @@
         dataZoom: zoom(),
         series: packed.series
       });
-      if (key === 'volcano' && option.series[0]) {
-        const yLine = -Math.log10(Math.max(spec.pThreshold || 0.05, 1e-300));
+      const named = new Set(spec.labels || []);
+      option.series.forEach(function (series) {
+        if (series.type !== 'scatter') return;
+        series.label = {
+          show: true,
+          fontSize: 10,
+          color: t.text,
+          formatter: function (p) {
+            const name = p.data && p.data.label;
+            return name && named.has(name) ? name : '';
+          }
+        };
+      });
+      if (option.series[0] && spec.guides) {
+        const lines = [];
+        (spec.guides.x || []).forEach(function (v) { lines.push({ xAxis: v }); });
+        (spec.guides.y || []).forEach(function (v) { lines.push({ yAxis: v }); });
         option.series[0].markLine = {
           silent: true,
           symbol: 'none',
           lineStyle: { type: 'dashed', color: t.muted },
-          data: [{ xAxis: spec.fcThreshold }, { xAxis: -(spec.fcThreshold || 1) }, { yAxis: Math.round(yLine * 100) / 100 }]
+          data: lines
         };
       }
       if (key === 'pca' && spec.varExp) {
@@ -167,7 +182,7 @@
       });
       return base(opts, {
         tooltip: { position: 'top', formatter: function (p) { return spec.genes[p.data[1]] + '<br/>' + spec.samples[p.data[0]] + ': ' + p.data[2]; } },
-        grid: { left: 100, right: 70, top: 54, bottom: 70 },
+        grid: { left: 160, right: 70, top: 86, bottom: 70 },
         xAxis: { type: 'category', data: spec.samples, axisLabel: { color: t.muted, rotate: spec.samples.length > 6 ? 40 : 0 } },
         yAxis: { type: 'category', data: spec.genes, inverse: true, axisLabel: { color: t.muted, width: 90, overflow: 'truncate' } },
         visualMap: {
@@ -177,7 +192,7 @@
           orient: 'vertical',
           right: 0,
           top: 'middle',
-          inRange: { color: spec.zscore || (spec.min < 0 && spec.max > 0) ? ['#3C5488', '#f7f6f2', '#E64B35'] : ['#f7f6f2', '#4C78A8', '#E64B35'] },
+          inRange: { color: (spec.zscore || (spec.min < 0 && spec.max > 0)) ? ['#3C5488', '#f7f6f2', '#E64B35'] : ['#f7f6f2', '#E64B35'] },
           textStyle: { color: t.muted }
         },
         dataZoom: [{ type: 'inside', yAxisIndex: 0 }, { type: 'inside', xAxisIndex: 0 }],
@@ -225,7 +240,17 @@
             const d = items[p.dataIndex] || { count: 1 };
             return 10 + Math.sqrt(Math.max(d.count, 1)) * 4;
           },
-          itemStyle: { color: '#E64B35' }
+          itemStyle: {
+            color: function (p) {
+              const d = items[p.dataIndex] || { score: 0 };
+              const scores = items.map(function (it) { return it.score || 0; });
+              const sMin = Math.min.apply(null, scores);
+              const sMax = Math.max.apply(null, scores);
+              const tt = (d.score - sMin) / ((sMax - sMin) || 1);
+              const mix = [76, 120, 168].map(function (c, i) { return Math.round(c + ([230, 75, 53][i] - c) * tt); });
+              return 'rgb(' + mix.join(',') + ')';
+            }
+          }
         }]
       });
     }
